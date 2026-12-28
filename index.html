@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Card2PDF</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 18px; color: var(--primary); cursor: pointer; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+    .btn.active-mode { outline: 2px solid var(--primary); background: #eff6ff; color: var(--primary); }
+
+    .container { max-width: 1040px; margin: 20px auto; padding: 0 14px 56px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .hint { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+    input[type="file"] { display: none; }
+
+    .home-box, .doc-banner, .panel, .preview-wrap, .samples-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .home-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 14px 0 18px;
+    }
+    .home-btn { padding: 18px 14px; font-size: 15px; border-radius: 12px; }
+
+    .guide-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .guide-list { padding-left: 18px; font-size: 14px; color: var(--muted); line-height: 1.65; }
+
+    .doc-banner {
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .slots-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .slots-grid.single { grid-template-columns: minmax(290px, 680px); justify-content: center; }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+    .stage canvas, .quad-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .quad-svg { pointer-events: none; }
+
+    .handle {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      margin: -11px 0 0 -11px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .preview-wrap { margin-top: 16px; }
+    .a4-preview {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+      background: #fff;
+      max-height: 240px;
+      align-items: center;
+      justify-items: center;
+    }
+    .slot-preview {
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f8fafc;
+      height: 185px;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .slot-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .bar { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    .custom-stack { display: flex; flex-direction: column; gap: 16px; }
+    .crop-box-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .photo-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .editor-canvas-wrap {
+      overflow: auto;
+      background: #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      max-height: 440px;
+    }
+    .a4-board {
+      position: relative;
+      background: #fff;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+      touch-action: none;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .editor-item {
+      position: absolute;
+      border: 2px solid transparent;
+      cursor: move;
+      touch-action: none;
+      overflow: hidden;
+    }
+    .editor-item.selected { border-color: var(--primary); }
+    .editor-item img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 18px;
+      height: 18px;
+      background: var(--primary);
+      border: 2px solid #fff;
+      cursor: nwse-resize;
+      touch-action: none;
+    }
+
+    .samples-section { margin-top: 24px; }
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .sample-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sample-card svg {
+      width: 100%;
+      height: 124px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" onclick="openDoc('home')">Card2PDF</div>
+    <div class="row" id="headerNav" style="margin:0;"></div>
+  </header>
+
+  <main class="container">
+    <section id="homePage" class="page active">
+      <div class="home-box">
+        <h2>Select a Document Type</h2>
+        <p class="hint">Preset modes apply exact sizes; Custom mode gives you a separate quad crop box plus an A4 mini editor. All corner detection and enhancement run locally in your browser.</p>
+        <div class="home-grid" id="homeGrid"></div>
+        <div class="guide-box">
+          <h3>Quick Instructions</h3>
+          <ol class="guide-list">
+            <li><strong>Preset modes:</strong> Upload/Camera → <em>Detect Corners</em> (or drag 4 corners) → Crop → pick <em>Enhance</em> mode → Download PDF.</li>
+            <li><strong>Custom mode:</strong> Add photos → crop in the Crop Box (with <em>Detect Corners</em>) → move, resize, rotate on the A4 board → Download PDF.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="docPage" class="page">
+      <div class="doc-banner">
+        <div>
+          <h2 id="docTitle"></h2>
+          <div class="hint" id="docMeta" style="margin:0;"></div>
+        </div>
+        <button class="btn" onclick="openDoc('home')">All Modes</button>
+      </div>
+
+      <div id="presetView">
+        <div class="slots-grid" id="slotsGrid"></div>
+        <div class="preview-wrap">
+          <h3>A4 PDF Preview</h3>
+          <div class="row" data-enhance-bar="preset">
+            <span class="hint" style="margin:0;">Enhance:</span>
+            <button class="btn active-mode" data-enh="none">Original</button>
+            <button class="btn" data-enh="scan">Scan Crisp</button>
+            <button class="btn" data-enh="bw">High Contrast B&amp;W</button>
+          </div>
+          <p class="hint">All slots must be cropped before downloading. Enhancement applies to the preview and exported PDF.</p>
+          <div class="a4-preview" id="previewGrid"></div>
+          <div class="bar">
+            <button class="btn" onclick="openDoc('home')">Home</button>
+            <button class="btn btn-primary" onclick="downloadPresetPDF()">Download PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="customView" style="display:none;">
+        <div class="custom-stack">
+          <div class="panel" id="customCropPanel">
+            <div class="crop-box-header">
+              <div>
+                <h3 style="font-size:16px;">Photo Crop Box</h3>
+                <p class="hint" style="margin:0;">Select a photo pill, click <em>Detect Corners</em> or drag the 4 corners, then click <em>Crop Photo</em>.</p>
+              </div>
+              <div class="photo-pills" id="customPhotoPills"></div>
+            </div>
+            <div class="stage" id="customCropStage"><canvas></canvas><svg class="quad-svg"></svg></div>
+            <div class="row" style="margin-top:10px;margin-bottom:0;">
+              <button class="btn" id="customDetectBtn">Detect Corners</button>
+              <button class="btn btn-primary" id="customCropBtn">Crop Photo</button>
+              <button class="btn" id="customResetCropBtn">Reset Corners</button>
+              <button class="btn" id="customRevertOrigBtn">Revert Original</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="font-size:16px;margin-bottom:4px;">A4 Layout Board</h3>
+            <p class="hint">Add any number of photos. Click to select, drag to move, drag the blue square to resize.</p>
+            <div class="row">
+              <label class="btn btn-primary">Add Photos<input type="file" accept="image/*" multiple onchange="addCustomPhotos(this)" /></label>
+              <label class="btn">Camera<input type="file" accept="image/*" capture="environment" onchange="addCustomPhotos(this)" /></label>
+              <select class="btn" id="customOrientation" onchange="setCustomOrientation(this.value)">
+                <option value="portrait">A4 Portrait</option>
+                <option value="landscape">A4 Landscape</option>
+              </select>
+              <button class="btn" onclick="rotateSelected(90)">Rotate 90°</button>
+              <button class="btn btn-danger" onclick="deleteSelected()">Delete</button>
+              <button class="btn" onclick="clearCustomBoard()">Clear All</button>
+            </div>
+            <div class="row" data-enhance-bar="custom">
+              <span class="hint" style="margin:0;">Enhance:</span>
+              <button class="btn active-mode" data-enh="none">Original</button>
+              <button class="btn" data-enh="scan">Scan Crisp</button>
+              <button class="btn" data-enh="bw">High Contrast B&amp;W</button>
+            </div>
+
+            <div class="editor-canvas-wrap">
+              <div class="a4-board" id="customBoard"></div>
+            </div>
+
+            <div class="bar" style="margin-top:14px;">
+              <button class="btn" onclick="openDoc('home')">Home</button>
+              <button class="btn btn-primary" onclick="downloadCustomPDF()">Download PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="samples-section">
+      <h2>Sample Outputs &amp; Expected Layouts</h2>
+      <p class="hint">Reference layouts for presets and Custom mini editor. Click Try Sample to preview.</p>
+      <div class="samples-grid" id="samplesGrid"></div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    const DOC_CONFIGS = {
+      aadhaar: {
+        label: 'Aadhaar', file: 'aadhaar.pdf', orientation: 'portrait', gap: 10, y: 40,
+        desc: 'Front & Back side-by-side on A4 Portrait (85.6 × 54.0 mm).',
+        slots: [{ id: 'front', title: 'Front Side', w: 85.6, h: 54.0 }, { id: 'back', title: 'Back Side', w: 85.6, h: 54.0 }]
+      },
+      pan: {
+        label: 'PAN', file: 'pan.pdf', orientation: 'portrait', gap: 0, y: 45,
+        desc: 'Single front-side card on A4 Portrait (85.6 × 54.0 mm).',
+        slots: [{ id: 'front', title: 'Front Side Only', w: 85.6, h: 54.0 }]
+      },
+      passbook: {
+        label: 'Passbook', file: 'passbook.pdf', orientation: 'landscape', gap: 0, y: 25,
+        desc: 'Horizontal 2-page open spread in one photo on A4 Landscape (250 × 160 mm).',
+        slots: [{ id: 'spread', title: 'Open Spread (2 Pages)', w: 250, h: 160 }]
+      },
+      election: {
+        label: 'Election Book', file: 'election-book.pdf', orientation: 'portrait', gap: 8, y: 74,
+        desc: 'Vertical booklet panels side-by-side on A4 Portrait (105 × 148 mm each — 14.8 × 10.5 cm).',
+        slots: [{ id: 'left', title: 'Left Panel', w: 105, h: 148 }, { id: 'right', title: 'Right Panel', w: 105, h: 148 }]
+      },
+      custom: {
+        label: 'Custom Editor', file: 'custom-layout.pdf', orientation: 'portrait',
+        desc: 'Separate Crop Box + free A4 mini editor for any number of photos.'
+      }
+    };
+
+    const PX_PER_MM = 11.8;
+    const SCALE = 1.45;
+    const app = {
+      activeDoc: null,
+      states: {},
+      enhance: { preset: 'none', custom: 'none' },
+      custom: { orientation: 'portrait', items: [], selectedId: null, cropperState: null }
+    };
+
+    function initHome() {
+      const homeGrid = document.getElementById('homeGrid');
+      const headerNav = document.getElementById('headerNav');
+      Object.entries(DOC_CONFIGS).forEach(([key, cfg]) => {
+        const b1 = document.createElement('button');
+        b1.className = 'btn btn-primary home-btn';
+        b1.textContent = cfg.label;
+        b1.onclick = () => openDoc(key);
+        homeGrid.appendChild(b1);
+
+        const b2 = document.createElement('button');
+        b2.className = 'btn';
+        b2.textContent = cfg.label;
+        b2.onclick = () => openDoc(key);
+        headerNav.appendChild(b2);
+      });
+      initEnhanceBars();
+      initCustomCropper();
+      renderSamples();
+    }
+
+    function initEnhanceBars() {
+      document.querySelectorAll('[data-enhance-bar]').forEach((bar) => {
+        const scope = bar.dataset.enhanceBar;
+        bar.querySelectorAll('[data-enh]').forEach((btn) => {
+          btn.onclick = async () => {
+            const mode = btn.dataset.enh;
+            app.enhance[scope] = mode;
+            bar.querySelectorAll('[data-enh]').forEach(b => b.classList.toggle('active-mode', b === btn));
+            if (scope === 'preset') {
+              for (const s of Object.values(app.states)) {
+                if (s.rawDataUrl) {
+                  s.dataUrl = await enhanceImageAsync(s.rawDataUrl, mode);
+                  s.previewEl.innerHTML = `<img src="${s.dataUrl}" />`;
+                }
+              }
+            } else {
+              renderCustomBoard();
+            }
+          };
+        });
+      });
+    }
+
+    function enhanceImageAsync(dataUrl, mode) {
+      return new Promise((resolve) => {
+        if (!dataUrl || mode === 'none') return resolve(dataUrl);
+        const cache = enhanceImageAsync._cache || (enhanceImageAsync._cache = new Map());
+        const key = mode + '::' + dataUrl.slice(0, 120) + '::' + dataUrl.length;
+        if (cache.has(key)) return resolve(cache.get(key));
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const imgData = ctx.getImageData(0, 0, c.width, c.height);
+          const d = imgData.data;
+          if (mode === 'scan') {
+            const factor = 1.28;
+            for (let i = 0; i < d.length; i += 4) {
+              for (let ch = 0; ch < 3; ch++) {
+                const v = (d[i + ch] - 128) * factor + 128 + 14;
+                d[i + ch] = Math.max(0, Math.min(255, v));
+              }
+            }
+          } else if (mode === 'bw') {
+            for (let i = 0; i < d.length; i += 4) {
+              const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const val = lum > 158 ? 255 : Math.max(0, (lum - 55) * 1.6);
+              d[i] = d[i + 1] = d[i + 2] = Math.min(255, val);
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          const out = c.toDataURL('image/jpeg', 0.94);
+          cache.set(key, out);
+          resolve(out);
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    function renderSamples() {
+      const grid = document.getElementById('samplesGrid');
+      const samples = [
+        { key: 'aadhaar', title: 'Aadhaar', note: '2 cards on A4 Portrait', boxes: [{ x: 18, y: 44, w: 74, h: 40, t: 'FRONT' }, { x: 108, y: 44, w: 74, h: 40, t: 'BACK' }] },
+        { key: 'pan', title: 'PAN', note: '1 card on A4 Portrait', boxes: [{ x: 63, y: 44, w: 74, h: 40, t: 'FRONT' }] },
+        { key: 'passbook', title: 'Passbook', note: '1 horizontal spread on A4 Landscape', boxes: [{ x: 16, y: 24, w: 168, h: 80, t: 'PAGE 1 | PAGE 2' }] },
+        { key: 'election', title: 'Election Book', note: '105×148 mm panels on A4 Portrait', boxes: [{ x: 24, y: 12, w: 72, h: 100, t: 'LEFT' }, { x: 104, y: 12, w: 72, h: 100, t: 'RIGHT' }] },
+        { key: 'custom', title: 'Custom Editor', note: 'Crop box + free A4 placement', boxes: [{ x: 24, y: 20, w: 68, h: 42, t: 'IMG 1' }, { x: 105, y: 34, w: 70, h: 46, t: 'IMG 2' }, { x: 52, y: 74, w: 86, h: 36, t: 'IMG 3' }] }
+      ];
+      samples.forEach((s) => {
+        const card = document.createElement('div');
+        card.className = 'sample-card';
+        const rects = s.boxes.map(b => `
+          <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" />
+          <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 4}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e3a8a">${b.t}</text>
+        `).join('');
+        card.innerHTML = `
+          <div style="font-weight:700;font-size:14px;">${s.title}</div>
+          <svg viewBox="0 0 200 124"><rect x="6" y="6" width="188" height="112" fill="#fff" stroke="#cbd5e1" stroke-dasharray="4 3" />${rects}</svg>
+          <div class="hint" style="margin:0;">${s.note}</div>
+          <button class="btn" onclick="trySample('${s.key}')">Try Sample</button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openDoc(key) {
+      const isHome = key === 'home';
+      document.getElementById('homePage').classList.toggle('active', isHome);
+      document.getElementById('docPage').classList.toggle('active', !isHome);
+      if (isHome) return;
+
+      app.activeDoc = key;
+      const cfg = DOC_CONFIGS[key];
+      document.getElementById('docTitle').textContent = cfg.label;
+      document.getElementById('docMeta').textContent = cfg.desc;
+
+      const isCustom = key === 'custom';
+      document.getElementById('presetView').style.display = isCustom ? 'none' : 'block';
+      document.getElementById('customView').style.display = isCustom ? 'block' : 'none';
+
+      if (isCustom) {
+        renderCustomBoard();
+        syncCustomCropBox();
+      } else {
+        setupPresetSlots(cfg);
+      }
+    }
+
+    function detectQuadCorners(state) {
+      if (!state.img || !state.drawRect) return;
+      const { x, y, w, h } = state.drawRect;
+      const sw = 180;
+      const sh = Math.max(80, Math.round(sw * (h / w)));
+      const off = document.createElement('canvas');
+      off.width = sw; off.height = sh;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(state.img, 0, 0, sw, sh);
+      const d = ctx.getImageData(0, 0, sw, sh).data;
+
+      const borderSamples = [];
+      for (let i = 0; i < sw; i += 4) {
+        borderSamples.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+        const bIdx = ((sh - 1) * sw + i) * 4;
+        borderSamples.push([d[bIdx], d[bIdx + 1], d[bIdx + 2]]);
+      }
+      const bg = [0, 1, 2].map(c => borderSamples.reduce((s, p) => s + p[c], 0) / borderSamples.length);
+
+      let minX = sw, minY = sh, maxX = 0, maxY = 0, hits = 0;
+      for (let py = 2; py < sh - 2; py++) {
+        for (let px = 2; px < sw - 2; px++) {
+          const idx = (py * sw + px) * 4;
+          const diff = Math.abs(d[idx] - bg[0]) + Math.abs(d[idx + 1] - bg[1]) + Math.abs(d[idx + 2] - bg[2]);
+          if (diff > 55) {
+            if (px < minX) minX = px;
+            if (py < minY) minY = py;
+            if (px > maxX) maxX = px;
+            if (py > maxY) maxY = py;
+            hits++;
+          }
+        }
+      }
+
+      if (hits < (sw * sh) * 0.08 || maxX <= minX || maxY <= minY) {
+        fitSlot(state, true);
+        return;
+      }
+
+      const toStage = (nx, ny) => ({ x: x + (nx / sw) * w, y: y + (ny / sh) * h });
+      state.pts = [toStage(minX, minY), toStage(maxX, minY), toStage(maxX, maxY), toStage(minX, maxY)];
+      renderQuad(state);
+    }
+
+    function buildQuadStage(stage) {
+      const canvas = stage.querySelector('canvas');
+      const svg = stage.querySelector('.quad-svg');
+      const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      polygon.setAttribute('fill', 'rgba(29, 78, 216, 0.14)');
+      polygon.setAttribute('stroke', '#38bdf8');
+      polygon.setAttribute('stroke-width', '2.5');
+      svg.appendChild(polygon);
+
+      const state = {
+        stage, canvas, ctx: canvas.getContext('2d'), svg, polygon,
+        img: null, drawRect: null, pts: [], handles: [], activeIdx: -1
+      };
+
+      for (let i = 0; i < 4; i++) {
+        const h = document.createElement('div');
+        h.className = 'handle';
+        h.style.display = 'none';
+        h.addEventListener('pointerdown', (e) => { e.preventDefault(); h.setPointerCapture(e.pointerId); state.activeIdx = i; });
+        h.addEventListener('pointermove', (e) => {
+          if (state.activeIdx !== i) return;
+          const r = stage.getBoundingClientRect();
+          state.pts[i] = { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+          renderQuad(state);
+        });
+        h.addEventListener('pointerup', () => state.activeIdx = -1);
+        h.addEventListener('pointercancel', () => state.activeIdx = -1);
+        stage.appendChild(h);
+        state.handles.push(h);
+      }
+      return state;
+    }
+
+    function fitSlot(state, resetPts) {
+      const r = state.stage.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      state.canvas.width = Math.max(1, Math.round(r.width * dpr));
+      state.canvas.height = Math.max(1, Math.round(r.height * dpr));
+      state.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.ctx.clearRect(0, 0, r.width, r.height);
+      state.handles.forEach(h => h.style.display = 'none');
+      state.polygon.setAttribute('points', '');
+      if (!state.img) return;
+
+      const scale = Math.min(r.width / state.img.width, r.height / state.img.height);
+      const w = state.img.width * scale, h = state.img.height * scale;
+      const x = (r.width - w) / 2, y = (r.height - h) / 2;
+      state.drawRect = { x, y, w, h };
+      state.ctx.drawImage(state.img, x, y, w, h);
+
+      if (resetPts || state.pts.length !== 4) {
+        const px = w * 0.08, py = h * 0.08;
+        state.pts = [{ x: x + px, y: y + py }, { x: x + w - px, y: y + py }, { x: x + w - px, y: y + h - py }, { x: x + px, y: y + h - py }];
+      }
+      renderQuad(state);
+    }
+
+    function renderQuad(state) {
+      if (!state.img || state.pts.length !== 4) return;
+      const r = state.stage.getBoundingClientRect();
+      state.svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+      state.polygon.setAttribute('points', state.pts.map(p => `${p.x},${p.y}`).join(' '));
+      state.pts.forEach((p, i) => {
+        const h = state.handles[i];
+        h.style.display = 'block';
+        h.style.left = p.x + 'px';
+        h.style.top = p.y + 'px';
+      });
+    }
+
+    function solveHomography(src, dst) {
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const { x: sx, y: sy } = src[i], { x: dx, y: dy } = dst[i];
+        A.push([dx, dy, 1, 0, 0, 0, -sx * dx, -sx * dy]); b.push(sx);
+        A.push([0, 0, 0, dx, dy, 1, -sy * dx, -sy * dy]); b.push(sy);
+      }
+      for (let i = 0; i < 8; i++) {
+        let max = i;
+        for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[max][i])) max = r;
+        [A[i], A[max]] = [A[max], A[i]]; [b[i], b[max]] = [b[max], b[i]];
+        const piv = A[i][i] || 1e-12;
+        for (let c = i; c < 8; c++) A[i][c] /= piv;
+        b[i] /= piv;
+        for (let r = 0; r < 8; r++) {
+          if (r === i) continue;
+          const f = A[r][i];
+          for (let c = i; c < 8; c++) A[r][c] -= f * A[i][c];
+          b[r] -= f * b[i];
+        }
+      }
+      return [...b, 1];
+    }
+
+    function warpQuadToDataUrl(img, drawRect, pts, outW, outH) {
+      const off = document.createElement('canvas');
+      off.width = img.width; off.height = img.height;
+      const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0);
+      const srcData = octx.getImageData(0, 0, off.width, off.height);
+
+      const { x, y, w, h } = drawRect;
+      const srcQuad = pts.map(p => ({ x: ((p.x - x) / w) * img.width, y: ((p.y - y) / h) * img.height }));
+      const dstQuad = [{ x: 0, y: 0 }, { x: outW, y: 0 }, { x: outW, y: outH }, { x: 0, y: outH }];
+      const H = solveHomography(srcQuad, dstQuad);
+
+      const out = document.createElement('canvas');
+      out.width = outW; out.height = outH;
+      const outCtx = out.getContext('2d');
+      const outImg = outCtx.createImageData(outW, outH);
+      const { width: sw, height: sh, data: sd } = srcData, od = outImg.data;
+
+      for (let dy = 0; dy < outH; dy++) {
+        for (let dx = 0; dx < outW; dx++) {
+          const den = H[6] * dx + H[7] * dy + H[8];
+          const ix = Math.round((H[0] * dx + H[1] * dy + H[2]) / den);
+          const iy = Math.round((H[3] * dx + H[4] * dy + H[5]) / den);
+          const oIdx = (dy * outW + dx) * 4;
+          if (ix >= 0 && ix < sw && iy >= 0 && iy < sh) {
+            const sIdx = (iy * sw + ix) * 4;
+            od[oIdx] = sd[sIdx]; od[oIdx + 1] = sd[sIdx + 1]; od[oIdx + 2] = sd[sIdx + 2]; od[oIdx + 3] = 255;
+          } else {
+            od[oIdx] = od[oIdx + 1] = od[oIdx + 2] = od[oIdx + 3] = 255;
+          }
+        }
+      }
+      outCtx.putImageData(outImg, 0, 0);
+      return out.toDataURL('image/jpeg', 0.94);
+    }
+
+    function setupPresetSlots(cfg) {
+      app.states = {};
+      const slotsGrid = document.getElementById('slotsGrid');
+      const previewGrid = document.getElementById('previewGrid');
+      slotsGrid.className = 'slots-grid' + (cfg.slots.length === 1 ? ' single' : '');
+      previewGrid.style.gridTemplateColumns = `repeat(${cfg.slots.length}, minmax(0, 1fr))`;
+      slotsGrid.innerHTML = '';
+      previewGrid.innerHTML = '';
+
+      cfg.slots.forEach((slot) => {
+        const panel = document.createElement('div');
+        panel.className = 'panel';
+        panel.innerHTML = `
+          <div style="font-weight:700;margin-bottom:4px;">${slot.title} (${slot.w} × ${slot.h} mm)</div>
+          <p class="hint">Upload or capture, click Detect Corners or drag 4 corners, then click Crop.</p>
+          <div class="row">
+            <label class="btn">Upload<input type="file" accept="image/*" data-role="upload" /></label>
+            <label class="btn">Camera<input type="file" accept="image/*" capture="environment" data-role="camera" /></label>
+            <button class="btn" data-role="detect">Detect Corners</button>
+          </div>
+          <div class="stage"><canvas></canvas><svg class="quad-svg"></svg></div>
+          <div class="row" style="margin-top:10px;margin-bottom:0;">
+            <button class="btn btn-primary" data-role="crop">Crop</button>
+            <button class="btn" data-role="reset">Reset</button>
+          </div>
+        `;
+        slotsGrid.appendChild(panel);
+
+        const prev = document.createElement('div');
+        prev.className = 'slot-preview';
+        prev.style.aspectRatio = `${slot.w} / ${slot.h}`;
+        prev.textContent = slot.title;
+        previewGrid.appendChild(prev);
+
+        const state = buildQuadStage(panel.querySelector('.stage'));
+        state.spec = slot;
+        state.previewEl = prev;
+        state.rawDataUrl = null;
+        state.dataUrl = null;
+
+        panel.querySelectorAll('input[type="file"]').forEach(inp => {
+          inp.onchange = () => {
+            const file = inp.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              const img = new Image();
+              img.onload = () => { state.img = img; fitSlot(state, true); detectQuadCorners(state); };
+              img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            inp.value = '';
+          };
+        });
+        panel.querySelector('[data-role="detect"]').onclick = () => detectQuadCorners(state);
+        panel.querySelector('[data-role="crop"]').onclick = async () => {
+          if (!state.img || state.pts.length !== 4) return alert('Upload or capture an image first.');
+          const outW = Math.round(slot.w * PX_PER_MM);
+          const outH = Math.round(slot.h * PX_PER_MM);
+          state.rawDataUrl = warpQuadToDataUrl(state.img, state.drawRect, state.pts, outW, outH);
+          state.dataUrl = await enhanceImageAsync(state.rawDataUrl, app.enhance.preset);
+          state.previewEl.innerHTML = `<img src="${state.dataUrl}" />`;
+        };
+        panel.querySelector('[data-role="reset"]').onclick = () => {
+          fitSlot(state, true);
+          state.rawDataUrl = null;
+          state.dataUrl = null;
+          state.previewEl.textContent = slot.title;
+        };
+        app.states[slot.id] = state;
+      });
+      requestAnimationFrame(() => Object.values(app.states).forEach(s => fitSlot(s, true)));
+    }
+
+    async function downloadPresetPDF() {
+      const cfg = DOC_CONFIGS[app.activeDoc];
+      if (!cfg || cfg.slots.some(s => !app.states[s.id]?.rawDataUrl)) return alert('Crop every slot first.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: cfg.orientation, unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const totalW = cfg.slots.reduce((sum, s) => sum + s.w, 0) + cfg.gap * (cfg.slots.length - 1);
+      let cursorX = (pageW - totalW) / 2;
+      for (const slot of cfg.slots) {
+        const st = app.states[slot.id];
+        const finalUrl = await enhanceImageAsync(st.rawDataUrl, app.enhance.preset);
+        doc.addImage(finalUrl, 'JPEG', cursorX, cfg.y, slot.w, slot.h);
+        doc.rect(cursorX, cfg.y, slot.w, slot.h);
+        cursorX += slot.w + cfg.gap;
+      }
+      doc.save(cfg.file);
+    }
+
+    function initCustomCropper() {
+      app.custom.cropperState = buildQuadStage(document.getElementById('customCropStage'));
+      document.getElementById('customDetectBtn').onclick = () => detectQuadCorners(app.custom.cropperState);
+      document.getElementById('customCropBtn').onclick = applyCustomPhotoCrop;
+      document.getElementById('customResetCropBtn').onclick = () => fitSlot(app.custom.cropperState, true);
+      document.getElementById('customRevertOrigBtn').onclick = () => {
+        const item = app.custom.items.find(i => i.id === app.custom.selectedId);
+        if (!item) return;
+        item.src = item.origSrc;
+        renderCustomBoard();
+        syncCustomCropBox();
+      };
+    }
+
+    function syncCustomCropBox() {
+      const pills = document.getElementById('customPhotoPills');
+      pills.innerHTML = '';
+      app.custom.items.forEach((item, idx) => {
+        const p = document.createElement('button');
+        p.className = 'pill' + (item.id === app.custom.selectedId ? ' active' : '');
+        p.textContent = `Photo ${idx + 1}`;
+        p.onclick = () => { app.custom.selectedId = item.id; renderCustomBoard(); syncCustomCropBox(); };
+        pills.appendChild(p);
+      });
+
+      const cs = app.custom.cropperState;
+      const item = app.custom.items.find(i => i.id === app.custom.selectedId);
+      if (!item) { cs.img = null; fitSlot(cs, true); return; }
+      const img = new Image();
+      img.onload = () => { cs.img = img; fitSlot(cs, true); };
+      img.src = item.src;
+    }
+
+    function applyCustomPhotoCrop() {
+      const cs = app.custom.cropperState;
+      const item = app.custom.items.find(i => i.id === app.custom.selectedId);
+      if (!item || !cs.img || cs.pts.length !== 4) return alert('Select a photo to crop.');
+      const ratio = item.h / item.w;
+      const outW = 900, outH = Math.max(300, Math.round(outW * ratio));
+      item.src = warpQuadToDataUrl(cs.img, cs.drawRect, cs.pts, outW, outH);
+      renderCustomBoard();
+      syncCustomCropBox();
+    }
+
+    function getBoardMmSize() { return app.custom.orientation === 'landscape' ? { w: 297, h: 210 } : { w: 210, h: 297 }; }
+    function setCustomOrientation(val) { app.custom.orientation = val; renderCustomBoard(); }
+
+    function addCustomPhotos(input) {
+      const files = Array.from(input.files || []);
+      files.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const offset = (app.custom.items.length + idx) * 8;
+          const item = {
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            origSrc: e.target.result, src: e.target.result,
+            x: 15 + (offset % 90), y: 15 + (offset % 120), w: 80, h: 55, rot: 0
+          };
+          app.custom.items.push(item);
+          app.custom.selectedId = item.id;
+          renderCustomBoard();
+          syncCustomCropBox();
+        };
+        reader.readAsDataURL(file);
+      });
+      input.value = '';
+    }
+
+    function rotateSelected(deg) {
+      const item = app.custom.items.find(i => i.id === app.custom.selectedId);
+      if (!item) return;
+      item.rot = (item.rot + deg) % 360;
+      renderCustomBoard();
+    }
+
+    function deleteSelected() {
+      app.custom.items = app.custom.items.filter(i => i.id !== app.custom.selectedId);
+      app.custom.selectedId = app.custom.items.at(-1)?.id || null;
+      renderCustomBoard();
+      syncCustomCropBox();
+    }
+
+    function clearCustomBoard() { app.custom.items = []; app.custom.selectedId = null; renderCustomBoard(); syncCustomCropBox(); }
+
+    function getCssFilter(mode) {
+      if (mode === 'scan') return 'contrast(1.28) brightness(1.06)';
+      if (mode === 'bw') return 'grayscale(1) contrast(1.85) brightness(1.08)';
+      return 'none';
+    }
+
+    function renderCustomBoard() {
+      const board = document.getElementById('customBoard');
+      const { w, h } = getBoardMmSize();
+      board.style.width = (w * SCALE) + 'px';
+      board.style.height = (h * SCALE) + 'px';
+      board.innerHTML = '';
+      const filter = getCssFilter(app.enhance.custom);
+
+      app.custom.items.forEach((item) => {
+        const el = document.createElement('div');
+        el.className = 'editor-item' + (item.id === app.custom.selectedId ? ' selected' : '');
+        el.style.left = (item.x * SCALE) + 'px';
+        el.style.top = (item.y * SCALE) + 'px';
+        el.style.width = (item.w * SCALE) + 'px';
+        el.style.height = (item.h * SCALE) + 'px';
+        el.style.transform = `rotate(${item.rot}deg)`;
+        el.innerHTML = `<img src="${item.src}" style="filter:${filter};" /><div class="resize-handle"></div>`;
+
+        el.addEventListener('pointerdown', (e) => {
+          app.custom.selectedId = item.id;
+          syncCustomCropBox();
+          startItemDrag(e, item, e.target.classList.contains('resize-handle') ? 'resize' : 'move');
+        });
+        board.appendChild(el);
+      });
+    }
+
+    function startItemDrag(e, item, mode) {
+      e.preventDefault(); e.stopPropagation();
+      const startX = e.clientX, startY = e.clientY;
+      const orig = { x: item.x, y: item.y, w: item.w, h: item.h };
+      renderCustomBoard();
+      const onMove = (ev) => {
+        const dx = (ev.clientX - startX) / SCALE, dy = (ev.clientY - startY) / SCALE;
+        if (mode === 'move') { item.x = orig.x + dx; item.y = orig.y + dy; }
+        else { item.w = Math.max(20, orig.w + dx); item.h = Math.max(20, orig.h + dy); }
+        renderCustomBoard();
+      };
+      const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    async function downloadCustomPDF() {
+      if (!app.custom.items.length) return alert('Add at least one photo to the Custom editor.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: app.custom.orientation, unit: 'mm', format: 'a4' });
+
+      for (const item of app.custom.items) {
+        let src = await enhanceImageAsync(item.src, app.enhance.custom);
+        if (item.rot) {
+          const img = new Image();
+          await new Promise(res => { img.onload = res; img.src = src; });
+          const c = document.createElement('canvas');
+          const rad = (item.rot * Math.PI) / 180;
+          const size = Math.max(img.width || 400, img.height || 300);
+          c.width = c.height = size;
+          const ctx = c.getContext('2d');
+          ctx.translate(size / 2, size / 2); ctx.rotate(rad);
+          ctx.drawImage(img, -size / 2, -size / 2, size, size);
+          src = c.toDataURL('image/jpeg', 0.92);
+        }
+        doc.addImage(src, 'JPEG', item.x, item.y, item.w, item.h);
+      }
+      doc.save('custom-layout.pdf');
+    }
+
+    function makeSampleDataUrl(label, w, h, hue, splitCenter = false) {
+      const c = document.createElement('canvas');
+      c.width = 800; c.height = Math.max(320, Math.round(800 * (h / w)));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = `hsl(${hue}, 65%, 94%)`; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = `hsl(${hue}, 70%, 42%)`; ctx.lineWidth = 10; ctx.strokeRect(20, 20, c.width - 40, c.height - 40);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 38px system-ui, sans-serif'; ctx.textAlign = 'center';
+      if (splitCenter) { ctx.fillText('Page 1', c.width * 0.25, c.height / 2); ctx.fillText('Page 2', c.width * 0.75, c.height / 2); }
+      else { ctx.fillText(label, c.width / 2, c.height / 2); }
+      return c.toDataURL('image/jpeg', 0.9);
+    }
+
+    function trySample(key) {
+      openDoc(key);
+      if (key === 'custom') {
+        const s1 = makeSampleDataUrl('Photo 1', 85, 54, 210), s2 = makeSampleDataUrl('Photo 2', 85, 54, 240), s3 = makeSampleDataUrl('Photo 3', 120, 60, 195);
+        app.custom.items = [
+          { id: 's1', origSrc: s1, src: s1, x: 18, y: 20, w: 85, h: 54, rot: 0 },
+          { id: 's2', origSrc: s2, src: s2, x: 112, y: 38, w: 80, h: 52, rot: 0 },
+          { id: 's3', origSrc: s3, src: s3, x: 45, y: 115, w: 115, h: 60, rot: 0 }
+        ];
+        app.custom.selectedId = 's1';
+        renderCustomBoard(); syncCustomCropBox();
+        return;
+      }
+      const cfg = DOC_CONFIGS[key];
+      requestAnimationFrame(() => {
+        cfg.slots.forEach((slot, idx) => {
+          const state = app.states[slot.id];
+          const img = new Image();
+          img.onload = () => {
+            state.img = img; fitSlot(state, true);
+            const r = state.stage.getBoundingClientRect();
+            state.pts[1] = { x: Math.min(r.width - 12, state.pts[1].x + 10), y: Math.max(12, state.pts[1].y + 14) };
+            renderQuad(state);
+          };
+          img.src = makeSampleDataUrl(slot.title, slot.w, slot.h, 215 + idx * 25, key === 'passbook');
+        });
+      });
+    }
+
+    initHome();
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('docPage').classList.contains('active')) return;
+      if (app.activeDoc === 'custom') fitSlot(app.custom.cropperState, false);
+      else Object.values(app.states).forEach(s => fitSlot(s, false));
+    });
+  </script>
+</body>
+</html>
